@@ -135,9 +135,9 @@
             : "clipboard was cleared.";
         }
       } catch (error) {
-        // Browsers may suspend clipboard reads when permission is revoked.
-        status.textContent = "clipboard monitoring paused; permission may have been revoked.";
-        stopClipboardMonitor();
+        // Clipboard reads can be temporarily blocked while the page is unfocused.
+        // Keep polling and retry as soon as the visitor returns to this tab.
+        status.textContent = "clipboard check will retry when this tab is active.";
       }
     }
 
@@ -155,9 +155,14 @@
       status.textContent = "clipboard monitoring is active while this tab is open.";
     }
 
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && clipboardMonitor !== null) checkForClipboardChange();
-    });
+    function resumeClipboardChecks() {
+      if (!document.hidden && document.hasFocus() && clipboardMonitor !== null) {
+        checkForClipboardChange();
+      }
+    }
+
+    document.addEventListener("visibilitychange", resumeClipboardChecks);
+    window.addEventListener("focus", resumeClipboardChecks);
 
     clipboardPreview.addEventListener("input", () => {
       sendClipboardButton.disabled = clipboardPreview.value.length === 0;
@@ -180,8 +185,8 @@
 
         const result = await fetch(endpoint.href, {
           method: "POST",
-          headers: { "Content-Type": "text/plain;charset=UTF-8" },
-          body: textToSend
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content: textToSend })
         });
         if (!result.ok) throw new Error(`endpoint returned http ${result.status}`);
         status.textContent = "text sent successfully.";
