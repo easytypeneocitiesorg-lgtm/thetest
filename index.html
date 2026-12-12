@@ -56,7 +56,7 @@
       // Open the window immediately during the click so popup blockers are less likely
       // to block it while x.txt is being fetched.
       const popup = window.open("about:blank", "domainPopup",
-        "popup=yes,width=240,height=240,resizable=yes,scrollbars=yes");
+        "popup=yes,width=512,height=480,resizable=yes,scrollbars=yes");
 
       if (!popup) {
         status.textContent = "popup blocked — allow popups for this site and try again.";
