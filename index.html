@@ -185,7 +185,7 @@
 
         const result = await fetch(endpoint.href, {
           method: "POST",
-          headers: { "Content-Type": "text/plain;charset=UTF-8" },
+          headers: { "Content-Type": "text/plain" },
           body: textToSend
         });
         if (!result.ok) throw new Error(`endpoint returned http ${result.status}`);
