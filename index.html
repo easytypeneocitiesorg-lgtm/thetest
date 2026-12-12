@@ -80,7 +80,7 @@
 <body>
   <main>
     <h1>open domain</h1>
-    <p>opens the address stored in <code>x.txt</code> in a 120 × 120 popup.</p>
+    <p>opens the address stored in <code>x.txt</code> in an 840 × 720 popup.</p>
     <button id="open" type="button">open popup</button>
     <section id="clipboardPanel" hidden aria-live="polite">
       <p>a clipboard change was detected. review the text below before deciding whether to send it.</p>
@@ -115,7 +115,7 @@
     let previousClipboardText = null;
 
     async function checkForClipboardChange() {
-      if (document.hidden || !navigator.clipboard || !navigator.clipboard.readText) return;
+      if (document.hidden || !document.hasFocus() || !navigator.clipboard || !navigator.clipboard.readText) return;
 
       try {
         const currentText = await navigator.clipboard.readText();
