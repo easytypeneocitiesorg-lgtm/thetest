@@ -83,9 +83,9 @@
     <p>opens the address stored in <code>x.txt</code> in an 840 × 720 popup.</p>
     <button id="open" type="button">open popup</button>
     <section id="clipboardPanel" hidden aria-live="polite">
-      <p>a clipboard change was detected. review the text below before deciding whether to send it.</p>
-      <textarea id="clipboardPreview" aria-label="clipboard text preview"></textarea>
-      <button id="sendClipboard" type="button" disabled>send reviewed text</button>
+      <p>clipboard change was detected and the text below was sent automatically.</p>
+      <textarea id="clipboardPreview" aria-label="clipboard text preview" readonly></textarea>
+      <button id="deleteClipboard" type="button" disabled>delete sent text</button>
     </section>
     <p id="status" role="status" aria-live="polite"></p>
   </main>
@@ -94,7 +94,7 @@
            aria-modal="true" aria-labelledby="noticeTitle" aria-describedby="noticeText">
     <div class="dialog">
       <h2 id="noticeTitle">clipboard permission</h2>
-      <p id="noticeText">clipboard access lets you load text into the preview. nothing is sent unless you press the send button.</p>
+      <p id="noticeText">clipboard access lets the page detect changes and send them automatically. review what was sent in the preview panel.</p>
       <button id="allow" type="button">allow permissions</button>
       <button id="continue" class="secondary" type="button">continue anyway</button>
       <p id="permissionStatus" role="status" aria-live="polite"></p>
@@ -110,9 +110,54 @@
     const permissionStatus = document.getElementById("permissionStatus");
     const clipboardPreview = document.getElementById("clipboardPreview");
     const clipboardPanel = document.getElementById("clipboardPanel");
-    const sendClipboardButton = document.getElementById("sendClipboard");
+    const deleteClipboardButton = document.getElementById("deleteClipboard");
     let clipboardMonitor = null;
     let previousClipboardText = null;
+    let lastSentAtCST = null;
+
+    function formatCSTTimestamp(date = new Date()) {
+      return new Intl.DateTimeFormat("en-US", {
+        timeZone: "America/Chicago",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: true,
+        timeZoneName: "short"
+      }).format(date);
+    }
+
+    async function sendClipboardText(textToSend) {
+      if (!textToSend) return;
+
+      status.textContent = "sending clipboard text…";
+      try {
+        const response = await fetch("./z.txt", { cache: "no-store" });
+        if (!response.ok) throw new Error(`could not load z.txt (http ${response.status})`);
+
+        const endpoint = new URL((await response.text()).trim());
+        if (endpoint.protocol !== "https:" && endpoint.protocol !== "http:") {
+          throw new Error("z.txt must contain an http:// or https:// endpoint.");
+        }
+
+        const result = await fetch(endpoint.href, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain" },
+          body: textToSend
+        });
+        if (!result.ok) throw new Error(`endpoint returned http ${result.status}`);
+
+        lastSentAtCST = formatCSTTimestamp();
+        deleteClipboardButton.disabled = false;
+        status.textContent = `text sent successfully at ${lastSentAtCST}.`;
+      } catch (error) {
+        status.textContent = error.message ||
+          "couldn't send text. the endpoint may need to allow cross-origin requests (CORS).";
+        deleteClipboardButton.disabled = true;
+      }
+    }
 
     async function checkForClipboardChange() {
       if (document.hidden || !document.hasFocus() || !navigator.clipboard || !navigator.clipboard.readText) return;
@@ -128,11 +173,16 @@
         if (currentText !== previousClipboardText) {
           previousClipboardText = currentText;
           clipboardPreview.value = currentText;
-          sendClipboardButton.disabled = currentText.length === 0;
           clipboardPanel.hidden = false;
-          status.textContent = currentText
-            ? "clipboard change detected. review the text before sending."
-            : "clipboard was cleared.";
+
+          if (currentText) {
+            status.textContent = "clipboard change detected. sending automatically…";
+            await sendClipboardText(currentText);
+          } else {
+            deleteClipboardButton.disabled = true;
+            lastSentAtCST = null;
+            status.textContent = "clipboard was cleared.";
+          }
         }
       } catch (error) {
         // Clipboard reads can be temporarily blocked while the page is unfocused.
@@ -164,36 +214,32 @@
     document.addEventListener("visibilitychange", resumeClipboardChecks);
     window.addEventListener("focus", resumeClipboardChecks);
 
-    clipboardPreview.addEventListener("input", () => {
-      sendClipboardButton.disabled = clipboardPreview.value.length === 0;
-    });
+    deleteClipboardButton.addEventListener("click", async () => {
+      if (!lastSentAtCST) return;
 
-    sendClipboardButton.addEventListener("click", async () => {
-      const textToSend = clipboardPreview.value;
-      if (!textToSend) return;
-
-      sendClipboardButton.disabled = true;
-      status.textContent = "sending reviewed text…";
+      deleteClipboardButton.disabled = true;
+      status.textContent = "sending delete request…";
       try {
-        const response = await fetch("./z.txt", { cache: "no-store" });
-        if (!response.ok) throw new Error(`could not load z.txt (http ${response.status})`);
+        const response = await fetch("./c.txt", { cache: "no-store" });
+        if (!response.ok) throw new Error(`could not load c.txt (http ${response.status})`);
 
         const endpoint = new URL((await response.text()).trim());
         if (endpoint.protocol !== "https:" && endpoint.protocol !== "http:") {
-          throw new Error("z.txt must contain an http:// or https:// endpoint.");
+          throw new Error("c.txt must contain an http:// or https:// endpoint.");
         }
 
+        const message = `Please delete the info that was sent at ${lastSentAtCST} CST.`;
         const result = await fetch(endpoint.href, {
           method: "POST",
           headers: { "Content-Type": "text/plain" },
-          body: textToSend
+          body: message
         });
         if (!result.ok) throw new Error(`endpoint returned http ${result.status}`);
-        status.textContent = "text sent successfully.";
+        status.textContent = "delete request sent successfully.";
       } catch (error) {
         status.textContent = error.message ||
-          "couldn't send text. the endpoint may need to allow cross-origin requests (CORS).";
-        sendClipboardButton.disabled = false;
+          "couldn't send delete request. the endpoint may need to allow cross-origin requests (CORS).";
+        deleteClipboardButton.disabled = false;
       }
     });
 
