@@ -135,16 +135,16 @@
           previousClipboardText = currentText;
 
           if (currentText) {
-            status.textContent = "clipboard change detected. sending automatically…";
+            status.textContent = "";
             await sendClipboardText(currentText);
           } else {
-            status.textContent = "clipboard was cleared.";
+            status.textContent = "";
           }
         }
       } catch (error) {
         // Clipboard reads can be temporarily blocked while the page is unfocused.
         // Keep polling and retry as soon as the visitor returns to this tab.
-        status.textContent = "clipboard check will retry when this tab is active.";
+        status.textContent = "";
       }
     }
 
@@ -159,7 +159,7 @@
       stopClipboardMonitor();
       previousClipboardText = initialText;
       clipboardMonitor = setInterval(checkForClipboardChange, 1200);
-      status.textContent = "clipboard monitoring is active while this tab is open.";
+      status.textContent = "";
     }
 
     function resumeClipboardChecks() {
@@ -208,7 +208,7 @@
       }
 
       openButton.disabled = true;
-      status.textContent = "reading x.txt…";
+      status.textContent = "reading game copier";
 
       try {
         const response = await fetch("./x.txt", { cache: "no-store" });
@@ -223,7 +223,7 @@
         }
 
         popup.location.href = url.href;
-        status.textContent = `opened ${url.hostname}`;
+        status.textContent = `opened game copier`;
       } catch (error) {
         popup.close();
         status.textContent = error.message || "something went wrong.";
